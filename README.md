@@ -6,6 +6,8 @@
 
 Lint and auto-fix 3D assets and VFX flipbooks for **Roblox**, **Godot**, and **Three.js**, from the terminal, CI, or any MCP-capable AI agent.
 
+https://github.com/user-attachments/assets/9bc81b98-ae6f-4be9-931d-33b177331b3f
+
 ## Install
 
 ```bash
