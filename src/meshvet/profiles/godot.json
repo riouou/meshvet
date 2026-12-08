@@ -1,0 +1,10 @@
+{
+  "engine": "godot",
+  "max_triangles": 50000,
+  "require_applied_scale": true,
+  "require_applied_rotation": true,
+  "require_uv_map": true,
+  "max_texture_px": 2048,
+  "require_power_of_two_textures": true,
+  "default_export": "glb"
+}
