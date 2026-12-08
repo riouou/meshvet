@@ -72,7 +72,10 @@ def run_blender_check(
     if fix:
         cmd.append("--fix")
     if output_path:
-        cmd.extend(["--output", str(Path(output_path).resolve())])
+        out = Path(output_path).resolve()
+        if out == asset:
+            raise ValueError("Refusing to overwrite the original asset; choose a different --output path.")
+        cmd.extend(["--output", str(out)])
 
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     stdout = proc.stdout

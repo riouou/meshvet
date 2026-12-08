@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "meshvet"
-version = "0.1.0"
+version = "0.1.1"
 description = "Cross-engine 3D asset & VFX flipbook linter with an MCP bridge for Blender."
 readme = "README.md"
 license = { text = "MIT" }
@@ -20,5 +20,11 @@ dependencies = [
 meshvet = "meshvet.cli:app"
 meshvet-mcp = "meshvet.mcp_server:main"
 
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/meshvet"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["uv.lock", "PLAN.md"]

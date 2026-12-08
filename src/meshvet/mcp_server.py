@@ -1,4 +1,5 @@
 from fastmcp import FastMCP
+
 from meshvet.runner import run_blender_check
 from meshvet.sprites import validate_flipbook
 

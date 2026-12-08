@@ -98,8 +98,10 @@ def apply_fixes(input_path: Path, output_path: Path) -> list[str]:
         bpy.ops.export_scene.fbx(filepath=str(output_path), use_selection=False)
     elif ext in {".glb", ".gltf"}:
         bpy.ops.export_scene.gltf(filepath=str(output_path))
+    elif ext == ".obj":
+        bpy.ops.wm.obj_export(filepath=str(output_path))
     else:
-        bpy.ops.export_scene.fbx(filepath=str(output_path))
+        raise ValueError(f"Unsupported output format: {ext}")
 
     applied.append(f"Exported fixed asset to {output_path}")
     return applied
@@ -114,14 +116,16 @@ def main() -> None:
     issues = inspect_scene(profile)
     fixes: list[str] = []
     remaining_issues = issues
+    reported_path = input_path
 
     if args.fix and issues:
         out = Path(args.output).resolve() if args.output else input_path.with_stem(f"{input_path.stem}_fixed")
         fixes = apply_fixes(input_path, out)
         remaining_issues = inspect_scene(profile)
+        reported_path = out
 
     payload = {
-        "file": str(input_path),
+        "file": str(reported_path),
         "engine": profile["engine"],
         "issue_count": len(remaining_issues),
         "issues": remaining_issues,
