@@ -40,3 +40,34 @@ def test_check_warning_only_exits_0(monkeypatch):
     report = {"file": "x.fbx", "issues": [{"rule": "missing_uv", "severity": "warning", "object": "Cube", "detail": "d"}]}
     monkeypatch.setattr(cli, "run_blender_check", lambda *a, **k: report)
     assert runner.invoke(cli.app, ["check", "x.fbx"]).exit_code == 0
+
+
+def _report(name, severity=None):
+    issues = [{"rule": "r", "severity": severity, "object": "Cube", "detail": "d"}] if severity else []
+    return {"file": name, "issues": issues, "issue_count": len(issues), "fixes_applied": []}
+
+
+def test_check_batch_json_list_and_exit_1(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_batch(paths, **kwargs):
+        calls.append(paths)
+        return [_report("a.fbx", "error"), _report("b.fbx")]
+
+    monkeypatch.setattr(cli, "run_blender_batch", fake_batch)
+    result = runner.invoke(cli.app, ["check", "a.fbx", "b.fbx", "--json"])
+    assert result.exit_code == 1
+    assert [r["file"] for r in json.loads(result.output)] == ["a.fbx", "b.fbx"]
+    assert calls == [["a.fbx", "b.fbx"]]
+
+
+def test_check_directory_uses_batch(monkeypatch, tmp_path):
+    monkeypatch.setattr(cli, "run_blender_batch", lambda paths, **k: [_report("a.fbx", "warning")])
+    result = runner.invoke(cli.app, ["check", str(tmp_path)])
+    assert result.exit_code == 0
+    assert "1 files, 0 with errors" in result.output
+
+
+def test_fix_output_rejected_for_batch():
+    result = runner.invoke(cli.app, ["fix", "a.fbx", "b.fbx", "--output", "x.fbx"])
+    assert result.exit_code == 2

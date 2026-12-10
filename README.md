@@ -45,6 +45,23 @@ FIXED Exported fixed asset to crate_fixed.blend
 
 The original file is never overwritten. Output goes to `<name>_fixed.<ext>` unless you pass `--output`.
 
+### Check or fix many assets at once
+
+Pass several files, a directory, or both. Everything runs in a single Blender startup, so a folder of 50 props doesn't pay Blender's boot time 50 times.
+
+```console
+$ meshvet check assets/props/ hero.fbx
+...one report per file...
+3 files, 2 with errors
+
+$ meshvet fix assets/ --recursive --engine godot
+```
+
+- `-R/--recursive` searches subfolders. Earlier `*_fixed.*` outputs are skipped when scanning directories.
+- A file that fails to load or export is reported as an `asset_error` and the rest of the batch keeps going.
+- `--json` returns a list of reports for batches (a single object for one file, as before).
+- The exit code is `1` if any file has an error.
+
 ### Check a VFX flipbook sprite sheet
 
 ```console
@@ -62,6 +79,7 @@ Checks grid alignment, power-of-two sizing, a `--max-px` size ceiling, and opaqu
 | `unapplied_rotation` | error | 3D (auto-fixable) |
 | `triangle_budget` | error | 3D |
 | `missing_uv` | warning | 3D |
+| `asset_error` | error | 3D (file failed to load/export) |
 | `max_dimensions` | error | flipbook |
 | `grid_alignment` | error | flipbook |
 | `power_of_two` | warning | flipbook |
@@ -77,7 +95,7 @@ Checks grid alignment, power-of-two sizing, a `--max-px` size ceiling, and opaqu
 
 ## MCP server
 
-`meshvet-mcp` exposes `validate_3d_asset` and `check_flipbook_sheet` to Claude Code, Claude Desktop, Cursor, and other MCP clients.
+`meshvet-mcp` exposes `validate_3d_asset`, `validate_3d_assets` (files and/or directories in one Blender startup), and `check_flipbook_sheet` to Claude Code, Claude Desktop, Cursor, and other MCP clients.
 
 **Claude Code**
 

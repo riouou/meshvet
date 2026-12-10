@@ -9,22 +9,18 @@ import bpy
 def parse_args() -> argparse.Namespace:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", required=True)
-    parser.add_argument("--profile", required=True)
-    parser.add_argument("--fix", action="store_true")
-    parser.add_argument("--output", default="")
+    # A manifest file instead of per-file args avoids Windows command-line length limits
+    parser.add_argument("--manifest", required=True)
     return parser.parse_args(argv)
 
 
 def load_asset(path: Path) -> None:
+    # Empty scene before every asset so nothing leaks between files in a batch
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     ext = path.suffix.lower()
     if ext == ".blend":
         bpy.ops.wm.open_mainfile(filepath=str(path))
-        return
-
-    # Clear Blender's default cube, camera, and light before importing
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    if ext == ".fbx":
+    elif ext == ".fbx":
         bpy.ops.import_scene.fbx(filepath=str(path))
     elif ext in {".glb", ".gltf"}:
         bpy.ops.import_scene.gltf(filepath=str(path))
@@ -107,33 +103,54 @@ def apply_fixes(input_path: Path, output_path: Path) -> list[str]:
     return applied
 
 
-def main() -> None:
-    args = parse_args()
-    input_path = Path(args.input).resolve()
-    profile = json.loads(Path(args.profile).read_text(encoding="utf-8"))
-
+def process_asset(input_path: Path, output: str, profile: dict, fix: bool) -> dict:
     load_asset(input_path)
     issues = inspect_scene(profile)
     fixes: list[str] = []
     remaining_issues = issues
     reported_path = input_path
 
-    if args.fix and issues:
-        out = Path(args.output).resolve() if args.output else input_path.with_stem(f"{input_path.stem}_fixed")
+    if fix and issues:
+        out = Path(output).resolve() if output else input_path.with_stem(f"{input_path.stem}_fixed")
         fixes = apply_fixes(input_path, out)
         remaining_issues = inspect_scene(profile)
         reported_path = out
 
-    payload = {
+    return {
         "file": str(reported_path),
         "engine": profile["engine"],
         "issue_count": len(remaining_issues),
         "issues": remaining_issues,
         "fixes_applied": fixes,
     }
-    print("MESHVET_JSON_START")
-    print(json.dumps(payload))
-    print("MESHVET_JSON_END")
+
+
+def error_report(input_path: Path, engine: str, message: str) -> dict:
+    return {
+        "file": str(input_path),
+        "engine": engine,
+        "error": message,
+        "issue_count": 1,
+        "issues": [{"object": "-", "rule": "asset_error", "severity": "error", "detail": message}],
+        "fixes_applied": [],
+    }
+
+
+def main() -> None:
+    args = parse_args()
+    manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    profile = json.loads(Path(manifest["profile"]).read_text(encoding="utf-8"))
+
+    for item in manifest["items"]:
+        input_path = Path(item["input"]).resolve()
+        try:
+            payload = process_asset(input_path, item.get("output", ""), profile, manifest["fix"])
+        except Exception as exc:  # noqa: BLE001 -- one bad file must not sink the batch
+            payload = error_report(input_path, profile["engine"], f"{type(exc).__name__}: {exc}")
+        # Emitted per file so results survive a Blender crash later in the batch
+        print("MESHVET_JSON_START")
+        print(json.dumps(payload))
+        print("MESHVET_JSON_END", flush=True)
 
 
 if __name__ == "__main__":
